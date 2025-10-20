@@ -2,7 +2,7 @@
 
 import { useAuth } from '@/contexts/auth-context'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 interface Todo {
 	id: number
@@ -48,6 +48,12 @@ export default function Dashboard() {
 		}
 	])
 
+	useEffect(() => {
+		if (!user && !loading) {
+			router.push('/')
+		}
+	}, [user, loading, router])
+
 	const handleSignOut = async () => {
 		await signOut()
 		router.push('/')
@@ -68,7 +74,6 @@ export default function Dashboard() {
 	}
 
 	if (!user) {
-		router.push('/')
 		return null
 	}
 
