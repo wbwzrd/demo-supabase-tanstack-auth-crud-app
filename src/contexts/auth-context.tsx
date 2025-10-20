@@ -8,6 +8,8 @@ interface AuthContextType {
 	user: User | null
 	session: Session | null
 	loading: boolean
+	role: 'admin' | 'dev' | 'support' | 'user' | null
+	roleLoading: boolean
 	signIn: (email: string, password: string) => Promise<{ error: any }>
 	signUp: (email: string, password: string) => Promise<{ error: any }>
 	signOut: () => Promise<void>
@@ -19,6 +21,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 	const [user, setUser] = useState<User | null>(null)
 	const [session, setSession] = useState<Session | null>(null)
 	const [loading, setLoading] = useState(true)
+	const [role, setRole] = useState<'admin' | 'dev' | 'support' | 'user' | null>(null)
+	const [roleLoading, setRoleLoading] = useState(false)
 
 	useEffect(() => {
 		// Get initial session
@@ -42,6 +46,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 		return () => subscription.unsubscribe()
 	}, [])
+
+	// Fetch role whenever user changes
+	useEffect(() => {
+		const fetchRoleWithRetry = async (currentUser: User) => {
+			setRoleLoading(true)
+			const maxAttempts = 5
+			const delayMs = 800
+			let attempt = 0
+			while (attempt < maxAttempts) {
+				const { data, error } = await supabase
+					.from('user_roles')
+					.select('role')
+					.eq('user_id', currentUser.id)
+					.single()
+				if (!error && data?.role) {
+					setRole(data.role as 'admin' | 'dev' | 'support' | 'user')
+					setRoleLoading(false)
+					return
+				}
+				attempt += 1
+				await new Promise(r => setTimeout(r, delayMs))
+			}
+			setRole('user')
+			setRoleLoading(false)
+		}
+
+		if (user) {
+			fetchRoleWithRetry(user)
+		} else {
+			setRole(null)
+		}
+	}, [user])
 
 	const signIn = async (email: string, password: string) => {
 		const { error } = await supabase.auth.signInWithPassword({
@@ -67,6 +103,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 		user,
 		session,
 		loading,
+		role,
+		roleLoading,
 		signIn,
 		signUp,
 		signOut,
